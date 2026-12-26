@@ -299,6 +299,26 @@
       white-space: nowrap;
     }
 
+    .payment-summary { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-bottom:20px; }
+    .payment-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; }
+    .payment-card .label { color:var(--muted); font-size:.8rem; margin-bottom:5px; }
+    .payment-card .value { font-size:1.15rem; font-weight:700; font-variant-numeric:tabular-nums; }
+    .payment-card.card-payment .value { color:#60a5fa; }
+    .payment-card.cash-payment .value { color:var(--green); }
+    .payment-tag { display:inline-flex; align-items:center; gap:5px; color:var(--muted); font-size:.78rem; margin-top:3px; }
+    .shopping-form { display:grid; grid-template-columns:1fr 100px; gap:10px; margin-bottom:10px; }
+    .shopping-form input, .shopping-form select { min-width:0; width:100%; background:var(--input-bg); border:1px solid var(--border); color:var(--text); padding:12px; border-radius:10px; font-size:1rem; }
+    .shopping-form .wide { grid-column:1 / -1; }
+    .shopping-item { display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--border); }
+    .shopping-item:last-child { border-bottom:0; }
+    .shopping-item input[type=checkbox] { width:20px; height:20px; accent-color:var(--green); flex-shrink:0; }
+    .shopping-item-info { flex:1; min-width:0; }
+    .shopping-item-name { font-weight:600; overflow-wrap:anywhere; }
+    .shopping-item-meta { color:var(--muted); font-size:.78rem; }
+    .shopping-item.purchased .shopping-item-name { text-decoration:line-through; color:var(--muted); }
+    .shopping-actions { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; flex-wrap:wrap; }
+    @media (max-width:520px) { .payment-summary { grid-template-columns:1fr 1fr; } .shopping-form { grid-template-columns:1fr 86px; } }
+
     .empty-state {
       text-align: center;
       color: var(--muted);
@@ -429,7 +449,45 @@
             <option value="Zakupy">Zakupy</option>
             <option value="Inne">Inne</option>
           </select>
+          <select id="expensePaymentMethod" aria-label="Sposób płatności">
+            <option value="card">💳 Karta</option>
+            <option value="cash">💵 Gotówka</option>
+          </select>
           <button id="addExpenseBtn">Dodaj</button>
+        </div>
+      </div>
+
+      <div class="payment-summary">
+        <div class="payment-card card-payment">
+          <div class="label">💳 Wydatki kartą</div>
+          <div class="value" id="cardExpensesDisplay">0,00 zł</div>
+        </div>
+        <div class="payment-card cash-payment">
+          <div class="label">💵 Wydatki gotówką</div>
+          <div class="value" id="cashExpensesDisplay">0,00 zł</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🛒 Wspólna lista zakupów</h2>
+        <div class="shopping-form">
+          <input type="text" id="shoppingName" placeholder="Nazwa produktu" maxlength="100">
+          <input type="text" id="shoppingQuantity" placeholder="Ilość" value="1" maxlength="30">
+          <select class="wide" id="shoppingCategory">
+            <option value="Jedzenie">Jedzenie</option>
+            <option value="Chemia">Chemia</option>
+            <option value="Kosmetyki">Kosmetyki</option>
+            <option value="Dom">Dom</option>
+            <option value="Inne">Inne</option>
+          </select>
+          <button class="wide" id="addShoppingBtn">＋ Dodaj do listy</button>
+        </div>
+        <ul class="expense-list" id="shoppingList">
+          <li class="empty-state">Ładowanie listy zakupów…</li>
+        </ul>
+        <div class="shopping-actions">
+          <span id="shoppingProgress" class="payment-tag">0 produktów kupionych</span>
+          <button class="secondary" id="clearPurchasedBtn">Usuń kupione</button>
         </div>
       </div>
 
@@ -466,7 +524,7 @@
 
     let apiUrl = localStorage.getItem(API_STORAGE_KEY) || DEFAULT_API_URL;
     let currentKey = '';
-    let currentData = { income: 0, expenses: [] };
+    let currentData = { income: 0, expenses: [], shoppingItems: [] };
     let isLoading = false;
 
     // Elements
@@ -487,6 +545,14 @@
     const expenseAmount = document.getElementById('expenseAmount');
     const expenseCategory = document.getElementById('expenseCategory');
     const expenseList = document.getElementById('expenseList');
+    const expensePaymentMethod = document.getElementById('expensePaymentMethod');
+    const cardExpensesDisplay = document.getElementById('cardExpensesDisplay');
+    const cashExpensesDisplay = document.getElementById('cashExpensesDisplay');
+    const shoppingName = document.getElementById('shoppingName');
+    const shoppingQuantity = document.getElementById('shoppingQuantity');
+    const shoppingCategory = document.getElementById('shoppingCategory');
+    const shoppingList = document.getElementById('shoppingList');
+    const shoppingProgress = document.getElementById('shoppingProgress');
     const listActions = document.getElementById('listActions');
     const toast = document.getElementById('toast');
 
@@ -549,8 +615,11 @@
         const result = await apiCall('getMonth', { month: currentKey });
         currentData = {
           income: result.income || 0,
-          expenses: result.expenses || []
+          expenses: result.expenses || [],
+          shoppingItems: currentData.shoppingItems || []
         };
+        const shoppingResult = await apiCall('getShoppingList');
+        currentData.shoppingItems = shoppingResult.items || [];
         render();
         setStatus('ok', 'Połączono · ' + new Date().toLocaleTimeString('pl-PL'));
       } catch (err) {
@@ -583,7 +652,8 @@
           month: currentKey,
           name: expense.name,
           amount: expense.amount,
-          category: expense.category
+          category: expense.category,
+          paymentMethod: expense.paymentMethod
         });
         currentData.expenses.push(result.expense);
         render();
@@ -623,11 +693,74 @@
       }
     }
 
+    async function addShoppingItem(item) {
+      try {
+        setStatus('loading', 'Dodawanie produktu...');
+        const result = await apiCall('addShoppingItem', item);
+        currentData.shoppingItems.push(result.item);
+        renderShoppingList();
+        setStatus('ok', 'Połączono');
+        showToast('Dodano produkt do listy');
+      } catch (err) { setStatus('error', 'Błąd zapisu'); showToast('Błąd: ' + err.message); }
+    }
+
+    async function toggleShoppingItem(id, checked) {
+      try {
+        await apiCall('toggleShoppingItem', { id, checked });
+        const item = currentData.shoppingItems.find(x => x.id === id);
+        if (item) item.checked = checked;
+        renderShoppingList();
+      } catch (err) { showToast('Nie udało się zmienić produktu: ' + err.message); }
+    }
+
+    async function deleteShoppingItem(id) {
+      try {
+        await apiCall('deleteShoppingItem', { id });
+        currentData.shoppingItems = currentData.shoppingItems.filter(x => x.id !== id);
+        renderShoppingList();
+        showToast('Usunięto produkt');
+      } catch (err) { showToast('Błąd: ' + err.message); }
+    }
+
+    async function clearPurchased() {
+      try {
+        await apiCall('clearPurchased');
+        currentData.shoppingItems = currentData.shoppingItems.filter(x => !x.checked);
+        renderShoppingList();
+        showToast('Usunięto kupione produkty');
+      } catch (err) { showToast('Błąd: ' + err.message); }
+    }
+
+    function renderShoppingList() {
+      const items = currentData.shoppingItems || [];
+      const bought = items.filter(x => x.checked).length;
+      shoppingProgress.textContent = `${bought}/${items.length} produktów kupionych`;
+      if (!items.length) {
+        shoppingList.innerHTML = '<li class="empty-state">Lista zakupów jest pusta</li>';
+        return;
+      }
+      shoppingList.innerHTML = items.map(item => `
+        <li class="shopping-item ${item.checked ? 'purchased' : ''}">
+          <input type="checkbox" data-shopping-check="${escapeHtml(item.id)}" ${item.checked ? 'checked' : ''} aria-label="Oznacz ${escapeHtml(item.name)} jako kupione">
+          <div class="shopping-item-info">
+            <div class="shopping-item-name">${escapeHtml(item.name)}</div>
+            <div class="shopping-item-meta">${escapeHtml(item.quantity)} · ${escapeHtml(item.category)}</div>
+          </div>
+          <button class="danger" data-shopping-delete="${escapeHtml(item.id)}" title="Usuń produkt">✕</button>
+        </li>`).join('');
+      shoppingList.querySelectorAll('[data-shopping-check]').forEach(el => el.addEventListener('change', () => toggleShoppingItem(el.dataset.shoppingCheck, el.checked)));
+      shoppingList.querySelectorAll('[data-shopping-delete]').forEach(el => el.addEventListener('click', () => deleteShoppingItem(el.dataset.shoppingDelete)));
+    }
+
     // ===== UI =====
     function render() {
       const totalExpenses = currentData.expenses.reduce((s, e) => s + Number(e.amount), 0);
       const remaining = currentData.income - totalExpenses;
+      const cardTotal = currentData.expenses.filter(e => (e.paymentMethod || 'unknown') === 'card').reduce((sum, e) => sum + Number(e.amount), 0);
+      const cashTotal = currentData.expenses.filter(e => e.paymentMethod === 'cash').reduce((sum, e) => sum + Number(e.amount), 0);
 
+      cardExpensesDisplay.textContent = formatMoney(cardTotal);
+      cashExpensesDisplay.textContent = formatMoney(cashTotal);
       incomeDisplay.textContent = formatMoney(currentData.income);
       expensesDisplay.textContent = formatMoney(totalExpenses);
       remainingDisplay.textContent = formatMoney(remaining);
@@ -653,7 +786,7 @@
             <li class="expense-item">
               <div class="expense-info">
                 <div class="expense-name">${escapeHtml(e.name)}</div>
-                <div class="expense-category">${escapeHtml(e.category || '')}</div>
+                <div class="expense-category">${escapeHtml(e.category || '')} · ${e.paymentMethod === 'cash' ? '💵 Gotówka' : e.paymentMethod === 'card' ? '💳 Karta' : 'Metoda nieokreślona'}</div>
               </div>
               <div class="expense-amount">-${formatMoney(e.amount)}</div>
               <button class="danger" data-id="${e.id}" title="Usuń">✕</button>
@@ -669,6 +802,7 @@
           });
         });
       }
+      renderShoppingList();
     }
 
     function initSelectors() {
@@ -747,11 +881,25 @@
       addExpense({
         name,
         amount: Math.round(amount * 100) / 100,
-        category
+        category,
+        paymentMethod: expensePaymentMethod.value
       });
 
       expenseName.value = '';
       expenseAmount.value = '';
+    });
+
+    document.getElementById('addShoppingBtn').addEventListener('click', () => {
+      const name = shoppingName.value.trim();
+      if (!name) { showToast('Podaj nazwę produktu'); return; }
+      addShoppingItem({ name, quantity: shoppingQuantity.value.trim() || '1', category: shoppingCategory.value });
+      shoppingName.value = '';
+      shoppingQuantity.value = '1';
+      shoppingName.focus();
+    });
+    document.getElementById('clearPurchasedBtn').addEventListener('click', () => {
+      if (currentData.shoppingItems.some(item => item.checked) && confirm('Usunąć wszystkie kupione produkty z listy?')) clearPurchased();
+      else if (!currentData.shoppingItems.some(item => item.checked)) showToast('Nie ma kupionych produktów');
     });
 
     document.getElementById('clearExpensesBtn').addEventListener('click', () => {
@@ -760,10 +908,11 @@
       }
     });
 
-    [incomeInput, expenseName, expenseAmount].forEach(el => {
+    [incomeInput, expenseName, expenseAmount, shoppingName, shoppingQuantity].forEach(el => {
       el.addEventListener('keydown', e => {
         if (e.key === 'Enter') {
           if (el === incomeInput) document.getElementById('saveIncomeBtn').click();
+          else if (el === shoppingName || el === shoppingQuantity) document.getElementById('addShoppingBtn').click();
           else document.getElementById('addExpenseBtn').click();
         }
       });

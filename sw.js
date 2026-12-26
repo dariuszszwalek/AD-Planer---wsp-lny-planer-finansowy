@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ad-planer-v1';
+const CACHE_NAME = 'ad-planer-v2';
 const APP_SHELL = [
   './',
   './index.html',
