@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AD Planer</title>
+  <meta name="theme-color" content="#0f1419">
+  <meta name="description" content="Wspólny planer finansowy AD Planer">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --border: #2d3a4f;
+      --text: #e8eef7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #eab308;
+      --input-bg: #0d1117;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+
+    header p { color: var(--muted); font-size: 0.95rem; }
+
+    .setup-banner {
+      background: #1e3a5f;
+      border: 1px solid #3b82f6;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 24px;
+      display: none;
+    }
+
+    .setup-banner.visible { display: block; }
+
+    .setup-banner h3 {
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+
+    .setup-banner p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .setup-banner input {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-dot.ok { background: var(--green); }
+    .status-dot.error { background: var(--red); }
+    .status-dot.loading { background: var(--yellow); animation: pulse 1s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .month-selector {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .month-selector select {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .month-selector select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 520px) {
+      .summary { grid-template-columns: 1fr; }
+    }
+
+    .summary-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 16px;
+      text-align: center;
+    }
+
+    .summary-card .label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .summary-card .value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary-card.income .value { color: var(--green); }
+    .summary-card.expenses .value { color: var(--red); }
+    .summary-card.remaining .value { color: var(--accent); }
+    .summary-card.remaining.negative .value { color: var(--red); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .form-row input,
+    .form-row select {
+      flex: 1;
+      min-width: 110px;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 1rem;
+    }
+
+    .form-row input:focus,
+    .form-row select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .form-row input[type="number"] { max-width: 130px; }
+
+    button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    button:hover { background: var(--accent-hover); }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    button.secondary:hover {
+      border-color: var(--muted);
+      color: var(--text);
+    }
+
+    button.danger {
+      background: transparent;
+      border: none;
+      color: var(--red);
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+
+    button.danger:hover {
+      background: rgba(239, 68, 68, 0.15);
+    }
+
+    .expense-list { list-style: none; }
+
+    .expense-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .expense-item:last-child { border-bottom: none; }
+
+    .expense-info { flex: 1; min-width: 0; }
+
+    .expense-name {
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .expense-category {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .expense-amount {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--red);
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 0;
+      font-size: 0.95rem;
+    }
+
+    .progress-bar {
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--green);
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+
+    .progress-fill.warning { background: var(--yellow); }
+    .progress-fill.danger { background: var(--red); }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 28px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>💰 AD Planer</h1>
+      <p>Wspólny budżet · Google Sheets</p>
+    </header>
+
+    <!-- Konfiguracja API -->
+    <div class="setup-banner" id="setupBanner">
+      <h3>⚙️ Połącz z Google Sheets</h3>
+      <p>Wklej poniżej adres Web App z Google Apps Script (z instrukcji).</p>
+      <input type="url" id="apiUrlInput" placeholder="https://script.google.com/macros/s/..../exec">
+      <button id="saveApiBtn">Zapisz i połącz</button>
+    </div>
+
+    <div class="status-bar">
+      <div class="status">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Brak połączenia</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="secondary" id="refreshBtn" style="padding:8px 14px; font-size:0.85rem;">Odśwież</button>
+        <button class="secondary" id="changeApiBtn" style="padding:8px 14px; font-size:0.85rem;">Zmień API</button>
+      </div>
+    </div>
+
+    <div id="mainContent" class="hidden">
+      <div class="month-selector">
+        <select id="monthSelect"></select>
+        <select id="yearSelect"></select>
+      </div>
+
+      <div class="summary">
+        <div class="summary-card income">
+          <div class="label">Przychód</div>
+          <div class="value" id="incomeDisplay">0,00 zł</div>
+        </div>
+        <div class="summary-card expenses">
+          <div class="label">Wydatki</div>
+          <div class="value" id="expensesDisplay">0,00 zł</div>
+        </div>
+        <div class="summary-card remaining" id="remainingCard">
+          <div class="label">Pozostało</div>
+          <div class="value" id="remainingDisplay">0,00 zł</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📥 Przychód miesiąca</h2>
+        <div class="form-row">
+          <input type="number" id="incomeInput" placeholder="np. 5000" min="0" step="0.01">
+          <button id="saveIncomeBtn">Zapisz przychód</button>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>💸 Dodaj wydatek</h2>
+        <div class="form-row">
+          <input type="text" id="expenseName" placeholder="Nazwa wydatku" maxlength="80">
+          <input type="number" id="expenseAmount" placeholder="Kwota" min="0" step="0.01">
+          <select id="expenseCategory">
+            <option value="Jedzenie">Jedzenie</option>
+            <option value="Transport">Transport</option>
+            <option value="Mieszkanie">Mieszkanie</option>
+            <option value="Rachunki">Rachunki</option>
+            <option value="Rozrywka">Rozrywka</option>
+            <option value="Zdrowie">Zdrowie</option>
+            <option value="Zakupy">Zakupy</option>
+            <option value="Inne">Inne</option>
+          </select>
+          <button id="addExpenseBtn">Dodaj</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📋 Lista wydatków</h2>
+        <ul class="expense-list" id="expenseList">
+          <li class="empty-state">Brak wydatków w tym miesiącu</li>
+        </ul>
+        <div class="actions" id="listActions" style="display:none; margin-top:12px;">
+          <button class="secondary" id="clearExpensesBtn">Wyczyść wydatki miesiąca</button>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      Dane zapisują się we wspólnym arkuszu Google · AD Planer
+    </footer>
+    <div id="installArea" style="text-align:center; margin-top:14px;">
+      <button id="installBtn" class="secondary hidden" type="button">⬇️ Zainstaluj AD Planer</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const MONTHS = [
+      'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec',
+      'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'
+    ];
+
+    const API_STORAGE_KEY = 'planerWspolny_apiUrl';
+    // Zachowany adres Web App przekazany dla dotychczasowego planera.
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbz99boflnEjlyrsaZPcFkTYLczftaIcR-_7JeA6Wrxbst7Z_DZ1bQokDWVIg4-xddKKKQ/exec';
+
+    let apiUrl = localStorage.getItem(API_STORAGE_KEY) || DEFAULT_API_URL;
+    let currentKey = '';
+    let currentData = { income: 0, expenses: [] };
+    let isLoading = false;
+
+    // Elements
+    const setupBanner = document.getElementById('setupBanner');
+    const apiUrlInput = document.getElementById('apiUrlInput');
+    const mainContent = document.getElementById('mainContent');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const monthSelect = document.getElementById('monthSelect');
+    const yearSelect = document.getElementById('yearSelect');
+    const incomeInput = document.getElementById('incomeInput');
+    const incomeDisplay = document.getElementById('incomeDisplay');
+    const expensesDisplay = document.getElementById('expensesDisplay');
+    const remainingDisplay = document.getElementById('remainingDisplay');
+    const remainingCard = document.getElementById('remainingCard');
+    const progressFill = document.getElementById('progressFill');
+    const expenseName = document.getElementById('expenseName');
+    const expenseAmount = document.getElementById('expenseAmount');
+    const expenseCategory = document.getElementById('expenseCategory');
+    const expenseList = document.getElementById('expenseList');
+    const listActions = document.getElementById('listActions');
+    const toast = document.getElementById('toast');
+
+    function setStatus(state, text) {
+      statusDot.className = 'status-dot ' + state;
+      statusText.textContent = text;
+    }
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function formatMoney(n) {
+      return Number(n).toLocaleString('pl-PL', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + ' zł';
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function getMonthKey(year, month) {
+      return `${year}-${String(month + 1).padStart(2, '0')}`;
+    }
+
+    // ===== API =====
+    async function apiCall(action, payload = {}) {
+      if (!apiUrl) throw new Error('Brak adresu API');
+
+      const url = new URL(apiUrl);
+      url.searchParams.set('action', action);
+
+      const options = {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow'
+      };
+
+      // Dla GET-podobnych akcji używamy też POST (łatwiejsze z Apps Script + CORS)
+      const res = await fetch(url.toString(), options);
+      const data = await res.json();
+
+      if (data.error) throw new Error(data.error);
+      return data;
+    }
+
+    async function loadMonth() {
+      if (!apiUrl || isLoading) return;
+      isLoading = true;
+      setStatus('loading', 'Ładowanie...');
+
+      try {
+        const result = await apiCall('getMonth', { month: currentKey });
+        currentData = {
+          income: result.income || 0,
+          expenses: result.expenses || []
+        };
+        render();
+        setStatus('ok', 'Połączono · ' + new Date().toLocaleTimeString('pl-PL'));
+      } catch (err) {
+        console.error(err);
+        setStatus('error', 'Błąd: ' + err.message);
+        showToast('Nie udało się pobrać danych');
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    async function saveIncome(amount) {
+      setStatus('loading', 'Zapisywanie...');
+      try {
+        await apiCall('setIncome', { month: currentKey, amount });
+        currentData.income = amount;
+        render();
+        setStatus('ok', 'Zapisano');
+        showToast('Zapisano przychód');
+      } catch (err) {
+        setStatus('error', 'Błąd zapisu');
+        showToast('Błąd: ' + err.message);
+      }
+    }
+
+    async function addExpense(expense) {
+      setStatus('loading', 'Dodawanie...');
+      try {
+        const result = await apiCall('addExpense', {
+          month: currentKey,
+          name: expense.name,
+          amount: expense.amount,
+          category: expense.category
+        });
+        currentData.expenses.push(result.expense);
+        render();
+        setStatus('ok', 'Dodano');
+        showToast('Dodano wydatek');
+      } catch (err) {
+        setStatus('error', 'Błąd');
+        showToast('Błąd: ' + err.message);
+      }
+    }
+
+    async function deleteExpense(id) {
+      setStatus('loading', 'Usuwanie...');
+      try {
+        await apiCall('deleteExpense', { id });
+        currentData.expenses = currentData.expenses.filter(e => e.id !== id);
+        render();
+        setStatus('ok', 'Usunięto');
+        showToast('Usunięto wydatek');
+      } catch (err) {
+        setStatus('error', 'Błąd');
+        showToast('Błąd: ' + err.message);
+      }
+    }
+
+    async function clearExpenses() {
+      setStatus('loading', 'Czyszczenie...');
+      try {
+        await apiCall('clearExpenses', { month: currentKey });
+        currentData.expenses = [];
+        render();
+        setStatus('ok', 'Wyczyszczono');
+        showToast('Wyczyszczono wydatki');
+      } catch (err) {
+        setStatus('error', 'Błąd');
+        showToast('Błąd: ' + err.message);
+      }
+    }
+
+    // ===== UI =====
+    function render() {
+      const totalExpenses = currentData.expenses.reduce((s, e) => s + Number(e.amount), 0);
+      const remaining = currentData.income - totalExpenses;
+
+      incomeDisplay.textContent = formatMoney(currentData.income);
+      expensesDisplay.textContent = formatMoney(totalExpenses);
+      remainingDisplay.textContent = formatMoney(remaining);
+      remainingCard.classList.toggle('negative', remaining < 0);
+
+      let pct = 0;
+      if (currentData.income > 0) {
+        pct = Math.min(100, (totalExpenses / currentData.income) * 100);
+      }
+      progressFill.style.width = pct + '%';
+      progressFill.classList.remove('warning', 'danger');
+      if (pct >= 90) progressFill.classList.add('danger');
+      else if (pct >= 70) progressFill.classList.add('warning');
+
+      incomeInput.value = currentData.income > 0 ? currentData.income : '';
+
+      if (currentData.expenses.length === 0) {
+        expenseList.innerHTML = '<li class="empty-state">Brak wydatków w tym miesiącu</li>';
+        listActions.style.display = 'none';
+      } else {
+        expenseList.innerHTML = currentData.expenses
+          .map(e => `
+            <li class="expense-item">
+              <div class="expense-info">
+                <div class="expense-name">${escapeHtml(e.name)}</div>
+                <div class="expense-category">${escapeHtml(e.category || '')}</div>
+              </div>
+              <div class="expense-amount">-${formatMoney(e.amount)}</div>
+              <button class="danger" data-id="${e.id}" title="Usuń">✕</button>
+            </li>
+          `).join('');
+        listActions.style.display = 'flex';
+
+        expenseList.querySelectorAll('button.danger').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (confirm('Usunąć ten wydatek?')) {
+              deleteExpense(btn.dataset.id);
+            }
+          });
+        });
+      }
+    }
+
+    function initSelectors() {
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth();
+
+      for (let y = currentYear - 2; y <= currentYear + 1; y++) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        if (y === currentYear) opt.selected = true;
+        yearSelect.appendChild(opt);
+      }
+
+      MONTHS.forEach((name, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = name;
+        if (i === currentMonth) opt.selected = true;
+        monthSelect.appendChild(opt);
+      });
+
+      monthSelect.addEventListener('change', switchMonth);
+      yearSelect.addEventListener('change', switchMonth);
+    }
+
+    function switchMonth() {
+      const year = parseInt(yearSelect.value, 10);
+      const month = parseInt(monthSelect.value, 10);
+      currentKey = getMonthKey(year, month);
+      loadMonth();
+    }
+
+    // ===== Events =====
+    document.getElementById('saveApiBtn').addEventListener('click', () => {
+      const url = apiUrlInput.value.trim();
+      if (!url || !url.includes('script.google.com')) {
+        showToast('Wklej poprawny adres Web App');
+        return;
+      }
+      apiUrl = url;
+      localStorage.setItem(API_STORAGE_KEY, apiUrl);
+      setupBanner.classList.remove('visible');
+      mainContent.classList.remove('hidden');
+      switchMonth();
+    });
+
+    document.getElementById('changeApiBtn').addEventListener('click', () => {
+      setupBanner.classList.add('visible');
+      mainContent.classList.add('hidden');
+      apiUrlInput.value = apiUrl;
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      loadMonth();
+    });
+
+    document.getElementById('saveIncomeBtn').addEventListener('click', () => {
+      const val = parseFloat(incomeInput.value);
+      if (isNaN(val) || val < 0) {
+        showToast('Podaj poprawną kwotę');
+        return;
+      }
+      saveIncome(Math.round(val * 100) / 100);
+    });
+
+    document.getElementById('addExpenseBtn').addEventListener('click', () => {
+      const name = expenseName.value.trim();
+      const amount = parseFloat(expenseAmount.value);
+      const category = expenseCategory.value;
+
+      if (!name) { showToast('Podaj nazwę wydatku'); return; }
+      if (isNaN(amount) || amount <= 0) { showToast('Podaj poprawną kwotę'); return; }
+
+      addExpense({
+        name,
+        amount: Math.round(amount * 100) / 100,
+        category
+      });
+
+      expenseName.value = '';
+      expenseAmount.value = '';
+    });
+
+    document.getElementById('clearExpensesBtn').addEventListener('click', () => {
+      if (confirm('Na pewno usunąć wszystkie wydatki z tego miesiąca?')) {
+        clearExpenses();
+      }
+    });
+
+    [incomeInput, expenseName, expenseAmount].forEach(el => {
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          if (el === incomeInput) document.getElementById('saveIncomeBtn').click();
+          else document.getElementById('addExpenseBtn').click();
+        }
+      });
+    });
+
+    // Instalacja PWA na Androidzie (Chrome/Edge). Jeśli przycisk instalacji
+    // nie pojawi się automatycznie, można użyć menu przeglądarki: Zainstaluj aplikację.
+    let deferredInstallPrompt = null;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      installBtn.classList.remove('hidden');
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      installBtn.classList.add('hidden');
+    });
+    window.addEventListener('appinstalled', () => {
+      installBtn.classList.add('hidden');
+      showToast('AD Planer został zainstalowany');
+    });
+
+    // Service worker buforuje wyłącznie pliki aplikacji. Żądania do Apps Script
+    // pozostają sieciowe, aby wspólny arkusz zawsze obsługiwał aktualne dane.
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Nie udało się uruchomić trybu PWA:', err));
+      });
+    }
+
+    // Init
+    initSelectors();
+
+    if (apiUrl) {
+      mainContent.classList.remove('hidden');
+      switchMonth();
+    } else {
+      setupBanner.classList.add('visible');
+      setStatus('', 'Brak połączenia');
+    }
+  </script>
+</body>
+</html>
