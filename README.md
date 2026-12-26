@@ -1,0 +1,1 @@
+# AD-Planer---wsp-lny-planer-finansowy
